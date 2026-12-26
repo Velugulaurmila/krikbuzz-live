@@ -30,6 +30,7 @@ This document describes the implemented architecture of Krikbuzz Live based on t
 ## WebSocket & Replay
 - **Hub** (`server/src/services/wsHub.js`):
   - Clients connect to `/ws?matchId=<id>&since=<seq>`.
+  - On `since=0` (initial connect), only the current cycle's balls are replayed before switching to live delivery; on `since>0` (reconnect), every missed ball (`seq > since`) is replayed in order.
   - On connection, the socket is immediately subscribed with `replaying = true`, buffering any live balls emitted during the DB query.
   - Missed balls (`seq > since`) are queried from PostgreSQL ordered by `seq ASC` and sent to the client.
   - Buffered live balls are sorted by `seq`, deduplicated against `lastSentSeq`, and flushed before switching `replaying = false`.

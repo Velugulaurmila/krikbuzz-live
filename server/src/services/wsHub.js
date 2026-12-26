@@ -78,11 +78,12 @@ export function attachWebSocketServer(server) {
     try {
       // 2. Fetch missed balls from in-memory cache (or coalesced DB fallback)
       const missedBalls = await getMissedBalls(matchId, since);
-      const recentParam = Number(url.searchParams.get('recent') ?? 0);
-      const toSend =
-        since === 0 && Number.isFinite(recentParam) && recentParam > 0
-          ? missedBalls.slice(-recentParam)
-          : missedBalls;
+      let toSend = missedBalls;
+      if (since === 0 && missedBalls.length > 0) {
+        // For initial connect (since=0), send only the current cycle's balls
+        const currentCycle = missedBalls[missedBalls.length - 1].cycle;
+        toSend = missedBalls.filter((b) => b.cycle === currentCycle);
+      }
 
       // Stream replay in chunks of 100 without blocking the event loop
       const CHUNK_SIZE = 100;

@@ -44,6 +44,22 @@ async function runLoadTest() {
   while (clientBalls.some((m) => m.size === 0) && Date.now() - replayStart < 15000) {
     await new Promise((r) => setTimeout(r, 100));
   }
+  // Wait until every client has caught up to the same latest seq (replay complete)
+  let targetSeq = 0;
+  for (const map of clientBalls) {
+    for (const seq of map.keys()) {
+      if (seq > targetSeq) targetSeq = seq;
+    }
+  }
+  while (Date.now() - replayStart < 15000) {
+    const allCaughtUp = clientBalls.every((m) => {
+      let maxS = 0;
+      for (const s of m.keys()) if (s > maxS) maxS = s;
+      return maxS >= targetSeq;
+    });
+    if (allCaughtUp) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
   const replayTimeMs = Date.now() - replayStart;
 
   maxInitialSeq = 0;

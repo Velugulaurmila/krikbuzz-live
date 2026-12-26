@@ -42,7 +42,7 @@ React (Vite build) ──▶ Express (HTTP + Static + API) ──▶ PostgreSQL
 - `POST /api/auth/signup` `{email,password,name}` & `POST /api/auth/login` `{email,password}` → `{token,user}`
 - `GET /api/matches`
 - `GET /api/matches/:id/balls?since=<seq>` → `{"balls":[...]}`
-- `WS /ws?matchId=<id>&since=<seq>`
+- `WS /ws?matchId=<id>&since=<seq>` (`since=0` sends only the current cycle's balls then live balls; `since>0` sends every missed ball in order)
 - `POST /api/matches/:id/predictions` `{innings,over,bucket}`
 - `GET /api/matches/:id/leaderboard`
 - `POST /api/matches/:id/chat` `{text}`
