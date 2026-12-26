@@ -1,0 +1,48 @@
+# Krikbuzz Live
+
+Real-time cricket match centre built with **React + Vite**, **Node.js + Express**, **`ws` WebSockets**, **PostgreSQL**, and **Gemini / Groq**.
+
+## Architecture
+
+```text
+React (Vite build) ──▶ Express (HTTP + Static + API) ──▶ PostgreSQL
+       │                        │
+       └─── WebSocket (/ws) ────┴──▶ Simulator (2s loop, monotonic seq, cycle)
+                                      ├── Async AI Commentary (Gemini/Groq + template fallback)
+                                      ├── Predictions Settlement (10 / 3 pts)
+                                      └── Chat (5/10s rate limit, AI + word-list moderation)
+```
+
+## Setup
+
+1. Copy `.env.example` to `.env` and set `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optionally `GEMINI_API_KEY` or `GROQ_API_KEY`.
+2. Install dependencies:
+   ```bash
+   npm run install:all
+   ```
+3. Build the React frontend (served by Express):
+   ```bash
+   npm run build
+   ```
+4. Start the server:
+   ```bash
+   npm start
+   ```
+
+## Tests
+
+- Unit & API tests: `npm test`
+- 50-client WebSocket load test (with server running): `node server/tests/load/wsLoad.js`
+
+## API Contract
+
+- `GET /api/health` → `{"status":"ok"}`
+- `POST /api/auth/signup` `{email,password,name}` & `POST /api/auth/login` `{email,password}` → `{token,user}`
+- `GET /api/matches`
+- `GET /api/matches/:id/balls?since=<seq>` → `{"balls":[...]}`
+- `WS /ws?matchId=<id>&since=<seq>`
+- `POST /api/matches/:id/predictions` `{innings,over,bucket}`
+- `GET /api/matches/:id/leaderboard`
+- `POST /api/matches/:id/chat` `{text}`
+- `POST /api/matches/:id/ask` `{question}` → `{answer}`
+- `POST /api/matches/:id/simulate` (admin only)
