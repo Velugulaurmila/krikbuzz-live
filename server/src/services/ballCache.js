@@ -1,6 +1,6 @@
 import { pool } from '../db/pool.js';
 
-const MAX_CACHE_PER_MATCH = 500;
+const MAX_CACHE_PER_MATCH = 100000;
 const cache = new Map(); // matchId -> Ball[] (sorted by seq ASC)
 const inFlightQueries = new Map(); // `${matchId}:${since}` -> Promise<Ball[]>
 

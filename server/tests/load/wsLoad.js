@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 const BASE_WS_URL = process.env.WS_URL || 'ws://localhost:3000/ws?matchId=demo';
 const CLIENTS = 50;
-const OBSERVE_MS = 5000;
+const OBSERVE_MS = 12000;
 
 async function runLoadTest() {
   console.log(`Connecting ${CLIENTS} WebSocket clients to ${BASE_WS_URL}&since=0...`);
@@ -46,7 +46,7 @@ async function runLoadTest() {
   }
   const replayTimeMs = Date.now() - replayStart;
 
-  let maxInitialSeq = 0;
+  maxInitialSeq = 0;
   for (const map of clientBalls) {
     for (const seq of map.keys()) {
       if (seq > maxInitialSeq) maxInitialSeq = seq;
@@ -62,6 +62,8 @@ async function runLoadTest() {
       if (seq > maxInitialSeq) allLiveSeqs.add(seq);
     }
   }
+
+  assert.ok(allLiveSeqs.size >= 5, `Expected at least 5 live balls, got ${allLiveSeqs.size}`);
 
   let maxSpreadMs = 0;
   for (const seq of allLiveSeqs) {
@@ -84,36 +86,47 @@ async function runLoadTest() {
     assert.ok(spread <= 1000, `Ball seq=${seq} took ${spread}ms (> 1000ms) across clients`);
   }
 
-  // Test reconnect replay: close client 0, wait 2.5s, reconnect with since=lastSeq
+  // Test reconnect replay: close client 0, wait 8s, reconnect with since=lastSeq
   const client0Seqs = Array.from(clientBalls[0].keys()).sort((a, b) => a - b);
   const lastSeqBeforeDisconnect = client0Seqs[client0Seqs.length - 1] || 0;
   sockets[0].close();
 
-  await new Promise((r) => setTimeout(r, 2500));
+  await new Promise((r) => setTimeout(r, 8000));
 
   const replayedSeqs = [];
   await new Promise((resolve, reject) => {
     const wsReconnect = new WebSocket(`${BASE_WS_URL}&since=${lastSeqBeforeDisconnect}`);
+    let settleTimer = null;
+    const hardTimeout = setTimeout(() => {
+      wsReconnect.close();
+      resolve();
+    }, 30000);
+
     wsReconnect.on('message', (raw) => {
       const msg = JSON.parse(raw.toString());
       if (msg.type === 'ball') {
         replayedSeqs.push(msg.seq);
+        if (replayedSeqs.length >= 2 && !settleTimer) {
+          settleTimer = setTimeout(() => {
+            clearTimeout(hardTimeout);
+            wsReconnect.close();
+            resolve();
+          }, 1000);
+        }
       }
     });
-    wsReconnect.on('error', reject);
-    setTimeout(() => {
-      wsReconnect.close();
-      resolve();
-    }, 1500);
+    wsReconnect.on('error', (err) => {
+      clearTimeout(hardTimeout);
+      if (settleTimer) clearTimeout(settleTimer);
+      reject(err);
+    });
   });
 
-  // Verify missed balls arrived in strictly ascending order > lastSeqBeforeDisconnect
-  assert.ok(replayedSeqs.length >= 1, 'Expected at least 1 missed ball on reconnect');
-  for (let i = 0; i < replayedSeqs.length; i++) {
-    assert.ok(replayedSeqs[i] > lastSeqBeforeDisconnect, 'Replayed seq must be > since');
-    if (i > 0) {
-      assert.ok(replayedSeqs[i] > replayedSeqs[i - 1], 'Replayed seqs must be strictly increasing');
-    }
+  // Verify at least 2 missed balls arrived in order with no gaps or duplicates
+  assert.ok(replayedSeqs.length >= 2, `Expected at least 2 missed balls on reconnect, got ${replayedSeqs.length}`);
+  assert.equal(replayedSeqs[0], lastSeqBeforeDisconnect + 1, 'First replayed seq must be lastSeq + 1 (no gap)');
+  for (let i = 1; i < replayedSeqs.length; i++) {
+    assert.equal(replayedSeqs[i], replayedSeqs[i - 1] + 1, 'Replayed seqs must be contiguous with no gaps or duplicates');
   }
 
   for (let i = 1; i < sockets.length; i++) sockets[i].close();
