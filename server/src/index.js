@@ -14,6 +14,7 @@ import predictionsRouter from './routes/predictions.js';
 import chatRouter from './routes/chat.js';
 import askRouter from './routes/ask.js';
 import { resumeSimulators } from './services/simulator.js';
+import { loadBallCache } from './services/ballCache.js';
 import { attachWebSocketServer } from './services/wsHub.js';
 import { attachCommentaryListener } from './services/commentary.js';
 
@@ -48,6 +49,7 @@ export function createApp() {
 export async function startServer(port = config.port) {
   await runMigrations();
   await seedDatabase();
+  await loadBallCache();
   if (process.env.NODE_ENV !== 'test') {
     await resumeSimulators();
   }

@@ -1,5 +1,5 @@
 import { WebSocketServer } from 'ws';
-import { pool } from '../db/pool.js';
+import { getMissedBalls } from './ballCache.js';
 import { onBallEmitted } from './simulator.js';
 
 const matchClients = new Map(); // matchId -> Set<clientState>
@@ -76,13 +76,10 @@ export function attachWebSocketServer(server) {
     });
 
     try {
-      // 2. Fetch missed balls from DB
-      const missedRes = await pool.query(
-        'SELECT * FROM balls WHERE match_id = $1 AND seq > $2 ORDER BY seq ASC',
-        [matchId, since]
-      );
+      // 2. Fetch missed balls from in-memory cache (or coalesced DB fallback)
+      const missedBalls = await getMissedBalls(matchId, since);
 
-      for (const ball of missedRes.rows) {
+      for (const ball of missedBalls) {
         if (ball.seq > clientState.lastSentSeq) {
           clientState.lastSentSeq = ball.seq;
           sendJson(ws, { type: 'ball', ...ball, seq: ball.seq });

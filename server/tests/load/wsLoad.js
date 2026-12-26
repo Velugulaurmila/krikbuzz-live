@@ -36,9 +36,17 @@ async function runLoadTest() {
     sockets.push(ws);
   }
 
-  // Wait for all 50 clients to connect and finish initial DB replay
-  await new Promise((r) => setTimeout(r, 2000));
-  maxInitialSeq = 0;
+  // Wait for all 50 clients to connect (up to 15s for TLS/cold start) and finish initial replay
+  const replayStart = Date.now();
+  while (connected < CLIENTS && Date.now() - replayStart < 15000) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  while (clientBalls.some((m) => m.size === 0) && Date.now() - replayStart < 15000) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const replayTimeMs = Date.now() - replayStart;
+
+  let maxInitialSeq = 0;
   for (const map of clientBalls) {
     for (const seq of map.keys()) {
       if (seq > maxInitialSeq) maxInitialSeq = seq;
@@ -59,6 +67,15 @@ async function runLoadTest() {
   for (const seq of allLiveSeqs) {
     const times = [];
     for (let i = 0; i < CLIENTS; i++) {
+      if (!clientBalls[i].has(seq)) {
+        const c0 = Array.from(clientBalls[0].keys()).sort((a, b) => a - b);
+        const ci = Array.from(clientBalls[i].keys()).sort((a, b) => a - b);
+        console.error(
+          `DEBUG: connected=${connected}/${CLIENTS}, errors=${errors}, maxInitialSeq=${maxInitialSeq}, ` +
+          `c0=[${c0[0]}..${c0[c0.length - 1]}](len=${c0.length}), ` +
+          `c${i}=[${ci[0]}..${ci[ci.length - 1]}](len=${ci.length})`
+        );
+      }
       assert.ok(clientBalls[i].has(seq), `Client ${i} missed live ball seq=${seq}`);
       times.push(clientBalls[i].get(seq));
     }
@@ -102,7 +119,7 @@ async function runLoadTest() {
   for (let i = 1; i < sockets.length; i++) sockets[i].close();
 
   console.log(
-    `Load test PASSED: connected=${connected}/${CLIENTS}, liveBalls=${allLiveSeqs.size}, maxSpreadMs=${maxSpreadMs}, replayedSeqs=[${replayedSeqs.join(', ')}], errors=${errors}`
+    `Load test PASSED: connected=${connected}/${CLIENTS}, replayTimeMs=${replayTimeMs}, liveBalls=${allLiveSeqs.size}, maxSpreadMs=${maxSpreadMs}, replayedSeqs=[${replayedSeqs.join(', ')}], errors=${errors}`
   );
 }
 

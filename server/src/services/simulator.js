@@ -1,6 +1,7 @@
 import { pool } from '../db/pool.js';
 import { getOverBucket, scorePrediction } from './scoring.js';
 import { broadcastToMatch } from './wsHub.js';
+import { appendBallToCache } from './ballCache.js';
 
 const BATSMEN = ['R. Sharma', 'V. Kohli', 'S. Yadav', 'H. Pandya', 'R. Jadeja', 'K. Rahul'];
 const BOWLERS = ['M. Starc', 'P. Cummins', 'J. Hazlewood', 'A. Zampa', 'G. Maxwell'];
@@ -103,6 +104,7 @@ export async function generateNextBall(matchId = 'demo') {
   );
 
   const ball = insertRes.rows[0];
+  appendBallToCache(ball);
 
   // Settle predictions if this legal ball completes the over
   if (ball.is_legal && ball.ball_in_over === 6) {
