@@ -15,4 +15,5 @@ export const config = {
   aiProvider: (process.env.AI_PROVIDER || 'gemini').toLowerCase(),
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   groqApiKey: process.env.GROQ_API_KEY || '',
+  simulatorEnabled: process.env.SIMULATOR_ENABLED === 'true',
 };

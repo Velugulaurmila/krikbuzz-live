@@ -14,7 +14,8 @@ export function useMatchWs(matchId, { onBall, onCommentary, onChat, onLeaderboar
     function connect() {
       setStatus('connecting');
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${proto}//${window.location.host}/ws?matchId=${encodeURIComponent(matchId)}&since=${lastSeqRef.current}`;
+      const recentQuery = lastSeqRef.current === 0 ? '&recent=50' : '';
+      const url = `${proto}//${window.location.host}/ws?matchId=${encodeURIComponent(matchId)}&since=${lastSeqRef.current}${recentQuery}`;
       ws = new WebSocket(url);
 
       ws.onopen = () => setStatus('connected');

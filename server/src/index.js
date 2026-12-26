@@ -50,7 +50,7 @@ export async function startServer(port = config.port) {
   await runMigrations();
   await seedDatabase();
   await loadBallCache();
-  if (process.env.NODE_ENV !== 'test') {
+  if (process.env.NODE_ENV !== 'test' && config.simulatorEnabled) {
     await resumeSimulators();
   }
   const app = createApp();
